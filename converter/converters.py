@@ -25,7 +25,7 @@ SUPPORTED = {
     'gif':  ['jpg', 'png', 'pdf'],
     'tiff': ['jpg', 'png', 'pdf'],
     'ico':  ['png', 'jpg'],
-    'pdf':  ['png', 'jpg'],
+    'pdf':  ['png', 'jpg','docx'],
     'docx': ['pdf'],
     'xlsx': ['csv'],
     'csv':  ['xlsx'],
@@ -77,6 +77,8 @@ def convert(input_path, input_ext, output_path, output_ext):
             _image_to_image(input_path, output_path, output_ext)
         elif input_ext == 'pdf' and output_ext in ('png', 'jpg'):
             _pdf_to_image(input_path, output_path, output_ext)
+        elif input_ext == 'pdf' and output_ext == 'docx':
+            _pdf_to_docx(input_path, output_path)
         elif input_ext == 'docx' and output_ext == 'pdf':
             _docx_to_pdf(input_path, output_path)
         elif input_ext == 'xlsx' and output_ext == 'csv':
@@ -161,17 +163,70 @@ def _pdf_to_image(input_path, output_path, output_ext):
         first_page = first_page.convert('RGB')
     first_page.save(output_path, format=save_format)
 
+def _pdf_to_docx(input_path, output_path):
+    from pdf2docx import Converter
 
+    cv = Converter(input_path)
+    try:
+        cv.convert(output_path)
+    finally:
+        cv.close()
 # --- Word (docx2pdf) -----------------------------------------------------
 
 def _docx_to_pdf(input_path, output_path):
-    from docx2pdf import convert as docx2pdf_convert
+    """
+    Convert DOCX -> PDF.
 
-    # docx2pdf relies on MS Word (Windows/macOS) or LibreOffice headless
-    # under the hood; on unsupported platforms it will raise, which is
-    # surfaced to the user as a friendly error by the caller.
-    docx2pdf_convert(input_path, output_path)
+    On Linux (e.g. Docker/Render deployments), the `docx2pdf` package
+    cannot be used: it only knows how to drive Microsoft Word (Windows)
+    or macOS's Word automation, and raises NotImplementedError on any
+    other platform — even if LibreOffice is installed. So on Linux we
+    shell out to LibreOffice's headless conversion mode directly, which
+    is what the Dockerfile's `libreoffice` package actually provides.
 
+    On Windows/macOS, `docx2pdf` (which drives the locally installed
+    Word) is used instead, matching local development behavior.
+    """
+    import platform
+    import shutil
+    import subprocess
+
+    system = platform.system()
+
+    if system in ('Windows', 'Darwin'):
+        from docx2pdf import convert as docx2pdf_convert
+        docx2pdf_convert(input_path, output_path)
+        return
+
+    # Linux: use LibreOffice headless.
+    soffice = shutil.which('soffice') or shutil.which('libreoffice')
+    if not soffice:
+        raise ConversionError(
+            "DOCX to PDF conversion requires LibreOffice to be installed on the server."
+        )
+
+    output_dir = os.path.dirname(output_path)
+    try:
+        result = subprocess.run(
+            [soffice, '--headless', '--norestore', '--convert-to', 'pdf',
+             '--outdir', output_dir, input_path],
+            capture_output=True, text=True, timeout=120,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ConversionError("DOCX to PDF conversion timed out.") from exc
+
+    if result.returncode != 0:
+        raise ConversionError(
+            f"LibreOffice failed to convert the document: {result.stderr.strip() or result.stdout.strip()}"
+        )
+
+    # LibreOffice names its output after the input file's basename, not
+    # our randomly-generated output_path, so locate and rename it.
+    expected_name = os.path.splitext(os.path.basename(input_path))[0] + '.pdf'
+    expected_path = os.path.join(output_dir, expected_name)
+
+    if os.path.isfile(expected_path) and expected_path != output_path:
+        os.replace(expected_path, output_path)
 
 # --- Excel / CSV (pandas) -------------------------------------------------
 
