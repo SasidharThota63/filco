@@ -1,0 +1,194 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FilCo — Convert Any File Instantly</title>
+<meta name="description" content="FilCo converts images, documents, spreadsheets, audio and video files instantly in your browser. No sign-up, no storage, no waiting.">
+
+<!-- Fonts: Space Grotesk for display, Inter for body, JetBrains Mono for file/format badges -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="{% url 'converter:index' %}">
+      <span class="brand-mark" aria-hidden="true">
+        <i class="fa-solid fa-shuffle"></i>
+      </span>
+      <span class="brand-name">Fil<span class="brand-accent">Co</span></span>
+    </a>
+    <span class="header-pill"><i class="fa-solid fa-lock"></i> No sign-up &middot; Nothing stored</span>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero container">
+    <h1 class="hero-title">
+      Convert any file,
+      <span class="hero-title-accent">instantly.</span>
+    </h1>
+    <p class="hero-sub">
+      Drop a file, pick a format, get a download. FilCo converts images, documents,
+      spreadsheets, audio and video right here — no accounts, no databases, nothing kept.
+    </p>
+
+    <!-- STAGE: holds upload zone, file info card, converting state, and result -->
+    <div class="stage">
+
+      <!-- 1. Upload zone -->
+      <div class="panel upload-panel" id="uploadPanel">
+        <form id="uploadForm">
+          <label for="fileInput" class="dropzone" id="dropzone" tabindex="0">
+            <div class="dropzone-icon" id="dropzoneIcon" aria-hidden="true">
+              <i class="fa-solid fa-file-arrow-up"></i>
+              <i class="fa-solid fa-arrow-right-arrow-left swap-icon"></i>
+              <i class="fa-solid fa-file-circle-check"></i>
+            </div>
+            <p class="dropzone-title">Drag &amp; drop a file here</p>
+            <p class="dropzone-sub">or click to browse — images, PDFs, Word, Excel, audio &amp; video</p>
+            <span class="btn btn-primary dropzone-btn">
+              <i class="fa-solid fa-upload"></i> Choose a file
+            </span>
+            <input type="file" id="fileInput" name="file" hidden>
+          </label>
+        </form>
+        <p class="dropzone-formats">
+          <span class="format-chip">JPG</span><span class="format-chip">PNG</span><span class="format-chip">WEBP</span>
+          <span class="format-chip">GIF</span><span class="format-chip">PDF</span><span class="format-chip">DOCX</span>
+          <span class="format-chip">XLSX</span><span class="format-chip">CSV</span><span class="format-chip">TXT</span>
+          <span class="format-chip">MP3</span><span class="format-chip">WAV</span><span class="format-chip">MP4</span>
+        </p>
+      </div>
+
+      <!-- 2. File info + format selection (hidden until a file is chosen) -->
+      <div class="panel info-panel hidden" id="infoPanel">
+        <div class="file-card">
+          <div class="file-card-icon" id="fileIcon"><i class="fa-solid fa-file"></i></div>
+          <div class="file-card-meta">
+            <p class="file-card-name" id="fileName">filename.ext</p>
+            <p class="file-card-details">
+              <span id="fileExt" class="ext-badge">EXT</span>
+              <span id="fileSize" class="file-size">0 KB</span>
+            </p>
+          </div>
+          <button type="button" class="file-card-remove" id="removeFile" aria-label="Remove file">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="format-select-row">
+          <label for="formatSelect" class="format-select-label">Convert to</label>
+          <div class="select-wrap">
+            <select id="formatSelect"></select>
+            <i class="fa-solid fa-chevron-down select-chevron" aria-hidden="true"></i>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-success btn-convert" id="convertBtn">
+          <i class="fa-solid fa-bolt"></i> Convert
+        </button>
+
+        <p class="error-message hidden" id="errorMessage"></p>
+      </div>
+
+      <!-- 3. Converting state -->
+      <div class="panel converting-panel hidden" id="convertingPanel">
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="converting-title">Converting your file&hellip;</p>
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+        <p class="converting-sub" id="convertingSub">Reading file</p>
+      </div>
+
+      <!-- 4. Done state -->
+      <div class="panel done-panel hidden" id="donePanel">
+        <div class="done-icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></div>
+        <p class="done-title">Download started</p>
+        <p class="done-sub" id="doneSub">Your converted file is on its way to your downloads folder.</p>
+        <button type="button" class="btn btn-primary" id="convertAnotherBtn">
+          <i class="fa-solid fa-rotate"></i> Convert another file
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="how container">
+    <h2 class="section-title">Three steps. Zero friction.</h2>
+    <div class="how-grid">
+      <div class="how-card">
+        <div class="how-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+        <h3>Upload</h3>
+        <p>Drag a file in or browse your device. FilCo reads its extension the moment it lands.</p>
+      </div>
+      <div class="how-card">
+        <div class="how-icon"><i class="fa-solid fa-sliders"></i></div>
+        <h3>Choose a format</h3>
+        <p>Only the formats that actually work for your file are shown — no guessing, no dead ends.</p>
+      </div>
+      <div class="how-card">
+        <div class="how-icon"><i class="fa-solid fa-download"></i></div>
+        <h3>Download</h3>
+        <p>Click convert and the result downloads automatically. Originals are deleted right after.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUPPORTED FORMATS -->
+  <section class="formats container">
+    <h2 class="section-title">What FilCo converts</h2>
+    <div class="formats-grid">
+      <div class="format-category">
+        <i class="fa-solid fa-image"></i>
+        <h4>Images</h4>
+        <p>JPG, PNG, WEBP, BMP, GIF, TIFF, ICO &amp; PDF</p>
+      </div>
+      <div class="format-category">
+        <i class="fa-solid fa-file-lines"></i>
+        <h4>Documents</h4>
+        <p>DOCX &rarr; PDF, TXT &rarr; PDF / DOCX, PDF &rarr; image</p>
+      </div>
+      <div class="format-category">
+        <i class="fa-solid fa-table"></i>
+        <h4>Spreadsheets</h4>
+        <p>XLSX &harr; CSV</p>
+      </div>
+      <div class="format-category">
+        <i class="fa-solid fa-music"></i>
+        <h4>Audio</h4>
+        <p>MP3, WAV &amp; OGG</p>
+      </div>
+      <div class="format-category">
+        <i class="fa-solid fa-film"></i>
+        <h4>Video</h4>
+        <p>MP4 &rarr; AVI, MOV &amp; GIF</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span><i class="fa-solid fa-shuffle"></i> FilCo</span>
+    <span class="footer-tagline">Convert Any File Instantly.</span>
+    <span class="footer-note">Files are processed locally and deleted immediately after download.</span>
+    <span class="footer-note">&copy; 2026 FilCo Contributors. Licensed under MIT.</span>
+  </div>
+</footer>
+
+<script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+media/uploads/*
+media/converted/*
+!media/uploads/.gitkeep
+!media/converted/.gitkeep
+staticfiles/
+*.sqlite3
+.DS_Store
